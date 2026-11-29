@@ -976,30 +976,36 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
                 )}
               </div>
 
-              {/* UNIFORM TREE CONNECTORS (Guaranteed exact 2px line thickness across vertical & horizontal lines) */}
-              <div className="hidden md:flex flex-col items-center w-full my-0 pointer-events-none">
-                {/* 1. Trunk Line from Master Card down */}
-                <div className="w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]"></div>
+              {/* UNIFORM TREE CONNECTORS (Exact 2px lines pixel-aligned to the 3-column grid with gap-6) */}
+              <div className="hidden md:flex flex-col items-center w-full my-0 pointer-events-none select-none">
+                {/* 1. Trunk Line from Master Card down into Horizontal Crossbar */}
+                <div className="w-[2px] h-[25px] -mb-[1px] bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]" />
 
-                {/* 2. Horizontal Crossbar spanning from center of Column 1 to center of Column 3 */}
-                <div className="w-[66.666%] h-[2px] bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]"></div>
+                {/* 2. Horizontal Crossbar + 3 Drop Lines aligned to the exact grid-cols-3 gap-6 geometry */}
+                <div className="relative w-full grid grid-cols-3 gap-6">
+                  {/* Continuous horizontal crossbar spanning from outer edge of Col 1 drop line to outer edge of Col 3 drop line */}
+                  <div
+                    className="absolute top-0 h-[2px] bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]"
+                    style={{
+                      left: 'calc((100% - 3rem) / 6 - 1px)',
+                      right: 'calc((100% - 3rem) / 6 - 1px)',
+                    }}
+                  />
 
-                {/* 3. Drop Lines row into each of the 3 Department Column Cards */}
-                <div className="w-full grid grid-cols-3 gap-6">
                   <div className="flex justify-center">
-                    <div className="w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]"></div>
+                    <div className="w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]" />
                   </div>
                   <div className="flex justify-center">
-                    <div className="w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]"></div>
+                    <div className="w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]" />
                   </div>
                   <div className="flex justify-center">
-                    <div className="w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]"></div>
+                    <div className="w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)]" />
                   </div>
                 </div>
               </div>
 
               {/* Mobile vertical line connector */}
-              <div className="md:hidden w-[2px] h-6 bg-[var(--color-primary)] mx-auto my-1"></div>
+              <div className="md:hidden w-[2px] h-6 bg-[var(--color-primary)] shadow-[0_0_8px_rgba(40,173,164,0.4)] mx-auto" />
             </div>
 
             {/* THREE DEPARTMENT COLUMNS */}
