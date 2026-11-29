@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Ship, CrewMember, BallastWaterLog, IMOBallastCode, ElectronicSignature } from '../types/vessel';
@@ -186,6 +186,20 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
   const [pdfDateRange, setPdfDateRange] = useState<'all' | 'last7' | 'last30' | 'custom'>('all');
   const [pdfStartDate, setPdfStartDate] = useState('');
   const [pdfEndDate, setPdfEndDate] = useState('');
+
+  // Enforce A4 Landscape @page rule while Export-to-PDF modal is open
+  useEffect(() => {
+    if (!isPdfModalOpen) return;
+    const styleEl = document.createElement('style');
+    styleEl.id = 'ebwrb-a4-landscape-page';
+    styleEl.textContent = '@page { size: 297mm 210mm; size: A4 landscape; margin: 12mm; }';
+    document.head.appendChild(styleEl);
+    return () => {
+      if (document.head.contains(styleEl)) {
+        document.head.removeChild(styleEl);
+      }
+    };
+  }, [isPdfModalOpen]);
 
   // Find Master and Ballast Officers from Crew
   const masterCrewMember = useMemo(() => {
@@ -567,6 +581,8 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
             )
             .join('');
 
+    const logoSrc = `${window.location.origin}/taneet-logo.png`;
+
     const htmlDocument = `<!DOCTYPE html>
 <html>
 <head>
@@ -574,15 +590,31 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
   <title>eBWRB - ${ship.name} (${ship.imo})</title>
   <style>
     @page {
+      size: 297mm 210mm;
       size: A4 landscape;
       margin: 12mm;
+    }
+    @media print {
+      @page {
+        size: 297mm 210mm;
+        size: A4 landscape;
+        margin: 12mm;
+      }
+      html, body {
+        width: 273mm;
+        min-height: 186mm;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
     }
     * {
       box-sizing: border-box;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
-    body {
+    html, body {
+      width: 273mm;
+      min-height: 186mm;
       margin: 0;
       padding: 0;
       font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -590,11 +622,51 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
       background: #ffffff;
       font-size: 11px;
       line-height: 1.4;
+      position: relative;
+    }
+    .watermark {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .watermark img {
+      width: 175mm;
+      max-width: 72%;
+      height: auto;
+      opacity: 0.08;
+      user-select: none;
+    }
+    .page-content {
+      position: relative;
+      z-index: 1;
     }
     .header {
+      display: grid;
+      grid-template-columns: 140px 1fr 140px;
+      align-items: center;
+      gap: 12px;
       border-bottom: 2px solid #0f172a;
       padding-bottom: 10px;
       margin-bottom: 14px;
+    }
+    .header-logo {
+      align-self: start;
+      justify-self: start;
+    }
+    .header-logo img {
+      height: 30px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+    }
+    .header-center {
       text-align: center;
     }
     .header-top {
@@ -623,7 +695,7 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
       grid-template-columns: repeat(4, 1fr);
       gap: 10px;
       padding: 10px 14px;
-      background: #f8fafc;
+      background: rgba(248, 250, 252, 0.72);
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       margin-bottom: 14px;
@@ -645,6 +717,7 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
       border-collapse: collapse;
       table-layout: fixed;
       margin-bottom: 18px;
+      background: transparent;
     }
     th, td {
       border: 1px solid #cbd5e1;
@@ -654,7 +727,7 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
       word-wrap: break-word;
     }
     thead th {
-      background: #f1f5f9;
+      background: rgba(241, 245, 249, 0.8);
       color: #0f172a;
       font-size: 9px;
       font-weight: 800;
@@ -665,7 +738,7 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
       page-break-inside: avoid;
     }
     tr.superseded {
-      background: #fef2f2;
+      background: rgba(254, 242, 242, 0.75);
       color: #94a3b8;
       text-decoration: line-through;
     }
@@ -706,7 +779,7 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
       border: 2px solid #0f172a;
       border-radius: 8px;
       padding: 12px 16px;
-      background: #f8fafc;
+      background: rgba(248, 250, 252, 0.72);
     }
     .cert-title {
       font-size: 10.5px;
@@ -745,67 +818,79 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="header-top">International Maritime Organization (IMO) — BWM Convention 2004 (Regulation B-2)</div>
-    <div class="header-title">ELECTRONIC BALLAST WATER RECORD BOOK (eBWRB)</div>
-    <div class="header-sub">Certified Electronic Record System in Compliance with IMO Resolutions MEPC.372(80) &amp; MEPC.369(80)</div>
+  <div class="watermark" aria-hidden="true">
+    <img src="${logoSrc}" alt="" />
   </div>
 
-  <div class="particulars">
-    <div>
-      <span class="particulars-label">Name of Ship</span>
-      <span class="particulars-value">${ship.name}</span>
+  <div class="page-content">
+    <div class="header">
+      <div class="header-logo">
+        <img src="${logoSrc}" alt="Taneet Logo" />
+      </div>
+      <div class="header-center">
+        <div class="header-top">International Maritime Organization (IMO) — BWM Convention 2004 (Regulation B-2)</div>
+        <div class="header-title">ELECTRONIC BALLAST WATER RECORD BOOK (eBWRB)</div>
+        <div class="header-sub">Certified Electronic Record System in Compliance with IMO Resolutions MEPC.372(80) &amp; MEPC.369(80)</div>
+      </div>
+      <div></div>
     </div>
-    <div>
-      <span class="particulars-label">IMO Number</span>
-      <span class="particulars-value mono">${ship.imo}</span>
-    </div>
-    <div>
-      <span class="particulars-label">Flag / Port of Registry</span>
-      <span class="particulars-value">${ship.flag || 'Marshall Islands'}</span>
-    </div>
-    <div>
-      <span class="particulars-label">Gross Tonnage</span>
-      <span class="particulars-value mono">${ship.grossTonnage ? ship.grossTonnage.toLocaleString() : '32,500'} GT</span>
-    </div>
-  </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th style="width: 5%; text-align: center;">No.</th>
-        <th style="width: 11%;">Date/Time (UTC)</th>
-        <th style="width: 10%;">Code &amp; Item</th>
-        <th style="width: 28%;">Record of Operations / Tanks / Treatment</th>
-        <th style="width: 8%; text-align: right;">Vol (m³)</th>
-        <th style="width: 14%;">Position / Port</th>
-        <th style="width: 12%;">Officer Signature</th>
-        <th style="width: 12%; text-align: right;">Master Countersign</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rowsHtml}
-    </tbody>
-  </table>
-
-  <div class="cert-box">
-    <div class="cert-title">Master Certification of True Copy (IMO MEPC.372(80) §6)</div>
-    <p class="cert-text">
-      I, the undersigned Master of M/V <strong>${ship.name}</strong>, IMO: <strong>${ship.imo}</strong>, hereby certify that this transcript is a true, unaltered, and authenticated copy of the electronic Ballast Water Record Book entries, extracted in accordance with Regulation B-2 of the BWM Convention.
-    </p>
-    <div class="cert-grid">
+    <div class="particulars">
       <div>
-        <span class="particulars-label">Master Signature</span>
-        <div class="bold purple" style="font-size: 12px; margin-top: 4px;">${masterCrewMember?.name || 'Capt. Marcus Vance'}</div>
-        <div class="sub">Master / Captain, ${ship.name}</div>
+        <span class="particulars-label">Name of Ship</span>
+        <span class="particulars-value">${ship.name}</span>
       </div>
       <div>
-        <span class="particulars-label">Date of Certification</span>
-        <div class="mono bold" style="font-size: 12px; margin-top: 4px;">${getTodayDDMMYYYY()}</div>
-        <div class="sub">Official Electronic Timestamp</div>
+        <span class="particulars-label">IMO Number</span>
+        <span class="particulars-value mono">${ship.imo}</span>
       </div>
-      <div class="stamp-box">
-        OFFICIAL SHIP STAMP / EMBOSSED SEAL
+      <div>
+        <span class="particulars-label">Flag / Port of Registry</span>
+        <span class="particulars-value">${ship.flag || 'Marshall Islands'}</span>
+      </div>
+      <div>
+        <span class="particulars-label">Gross Tonnage</span>
+        <span class="particulars-value mono">${ship.grossTonnage ? ship.grossTonnage.toLocaleString() : '32,500'} GT</span>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 5%; text-align: center;">No.</th>
+          <th style="width: 11%;">Date/Time (UTC)</th>
+          <th style="width: 10%;">Code &amp; Item</th>
+          <th style="width: 28%;">Record of Operations / Tanks / Treatment</th>
+          <th style="width: 8%; text-align: right;">Vol (m³)</th>
+          <th style="width: 14%;">Position / Port</th>
+          <th style="width: 12%;">Officer Signature</th>
+          <th style="width: 12%; text-align: right;">Master Countersign</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+
+    <div class="cert-box">
+      <div class="cert-title">Master Certification of True Copy (IMO MEPC.372(80) §6)</div>
+      <p class="cert-text">
+        I, the undersigned Master of M/V <strong>${ship.name}</strong>, IMO: <strong>${ship.imo}</strong>, hereby certify that this transcript is a true, unaltered, and authenticated copy of the electronic Ballast Water Record Book entries, extracted in accordance with Regulation B-2 of the BWM Convention.
+      </p>
+      <div class="cert-grid">
+        <div>
+          <span class="particulars-label">Master Signature</span>
+          <div class="bold purple" style="font-size: 12px; margin-top: 4px;">${masterCrewMember?.name || 'Capt. Marcus Vance'}</div>
+          <div class="sub">Master / Captain, ${ship.name}</div>
+        </div>
+        <div>
+          <span class="particulars-label">Date of Certification</span>
+          <div class="mono bold" style="font-size: 12px; margin-top: 4px;">${getTodayDDMMYYYY()}</div>
+          <div class="sub">Official Electronic Timestamp</div>
+        </div>
+        <div class="stamp-box">
+          OFFICIAL SHIP STAMP / EMBOSSED SEAL
+        </div>
       </div>
     </div>
   </div>
@@ -814,11 +899,12 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
 
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
+    iframe.style.left = '-10000px';
+    iframe.style.top = '0';
+    iframe.style.width = '297mm';
+    iframe.style.height = '210mm';
     iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
     document.body.appendChild(iframe);
 
     const doc = iframe.contentWindow?.document;
@@ -826,15 +912,51 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
       doc.open();
       doc.write(htmlDocument);
       doc.close();
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => {
-          if (document.body.contains(iframe)) {
-            document.body.removeChild(iframe);
-          }
-        }, 2000);
-      }, 200);
+
+      let cleanedUp = false;
+      const cleanup = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        if (document.body.contains(iframe)) {
+          document.body.removeChild(iframe);
+        }
+      };
+
+      const triggerPrint = () => {
+        const win = iframe.contentWindow;
+        if (!win) {
+          cleanup();
+          return;
+        }
+        win.addEventListener('afterprint', cleanup, { once: true });
+        win.focus();
+        win.print();
+        setTimeout(cleanup, 60000);
+      };
+
+      const images = Array.from(doc.images || []);
+      if (images.length === 0) {
+        setTimeout(triggerPrint, 200);
+      } else {
+        let printed = false;
+        const safePrint = () => {
+          if (printed) return;
+          printed = true;
+          setTimeout(triggerPrint, 100);
+        };
+        Promise.all(
+          images.map(
+            (img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise<void>((resolve) => {
+                    img.onload = () => resolve();
+                    img.onerror = () => resolve();
+                  })
+          )
+        ).then(safePrint);
+        setTimeout(safePrint, 1500);
+      }
     }
   };
 
@@ -1791,44 +1913,67 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
               </div>
 
               {/* Printable True Copy Document Content */}
-              <div id="ebwrb-printable-report" className="p-8 sm:p-10 overflow-y-auto space-y-6 bg-white text-slate-900">
-                {/* 1. Official Header */}
-                <div className="border-b-2 border-slate-900 pb-4 text-center space-y-1">
-                  <div className="text-[10px] uppercase font-bold tracking-widest text-slate-600">
-                    International Maritime Organization (IMO) — BWM Convention 2004 (Regulation B-2)
+              <div id="ebwrb-printable-report" className="p-8 sm:p-10 overflow-y-auto bg-white text-slate-900">
+                <div className="relative space-y-6">
+                  {/* Taneet Watermark behind the page (8% opacity, horizontal) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
+                  >
+                    <img
+                      src="/taneet-logo.png"
+                      alt=""
+                      className="w-[68%] max-w-[540px] h-auto opacity-[0.08]"
+                    />
                   </div>
-                  <h1 className="text-xl sm:text-2xl font-black font-['Montserrat',sans-serif] tracking-tight uppercase">
-                    ELECTRONIC BALLAST WATER RECORD BOOK (eBWRB)
-                  </h1>
-                  <div className="text-xs font-bold text-[#1a827a] uppercase tracking-wide">
-                    Certified Electronic Record System in Compliance with IMO Resolutions MEPC.372(80) &amp; MEPC.369(80)
-                  </div>
-                </div>
 
-                {/* 2. Vessel Particulars Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-                  <div>
-                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Name of Ship</span>
-                    <strong className="text-sm font-black text-slate-900">{ship.name}</strong>
+                  {/* 1. Official Header with Taneet Logo on Top Left */}
+                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-[120px_1fr_120px] items-center gap-3 border-b-2 border-slate-900 pb-4">
+                    <div className="self-start justify-self-start">
+                      <img
+                        src="/taneet-logo.png"
+                        alt="Taneet Logo"
+                        className="h-7 w-auto object-contain"
+                      />
+                    </div>
+                    <div className="text-center space-y-1">
+                      <div className="text-[10px] uppercase font-bold tracking-widest text-slate-600">
+                        International Maritime Organization (IMO) — BWM Convention 2004 (Regulation B-2)
+                      </div>
+                      <h1 className="text-xl sm:text-2xl font-black font-['Montserrat',sans-serif] tracking-tight uppercase">
+                        ELECTRONIC BALLAST WATER RECORD BOOK (eBWRB)
+                      </h1>
+                      <div className="text-xs font-bold text-[#1a827a] uppercase tracking-wide">
+                        Certified Electronic Record System in Compliance with IMO Resolutions MEPC.372(80) &amp; MEPC.369(80)
+                      </div>
+                    </div>
+                    <div className="hidden sm:block" />
                   </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 uppercase font-bold block">IMO Number</span>
-                    <strong className="text-sm font-mono font-bold text-slate-900">{ship.imo}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Flag / Port of Registry</span>
-                    <strong className="font-bold text-slate-800">{ship.flag || 'Marshall Islands'}</strong>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 uppercase font-bold block">Gross Tonnage</span>
-                    <strong className="font-mono font-bold text-slate-800">{ship.grossTonnage || '32,500'} GT</strong>
-                  </div>
-                </div>
 
-                {/* 3. Official Table of Operations */}
-                <div className="overflow-x-auto border border-slate-300 rounded-lg">
-                  <table className="w-full text-left text-[11px] table-fixed">
-                    <thead className="bg-slate-100 text-slate-900 border-b border-slate-300 text-[10px] font-black uppercase">
+                  {/* 2. Vessel Particulars Grid */}
+                  <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-50/75 rounded-xl border border-slate-200 text-xs">
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase font-bold block">Name of Ship</span>
+                      <strong className="text-sm font-black text-slate-900">{ship.name}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase font-bold block">IMO Number</span>
+                      <strong className="text-sm font-mono font-bold text-slate-900">{ship.imo}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase font-bold block">Flag / Port of Registry</span>
+                      <strong className="font-bold text-slate-800">{ship.flag || 'Marshall Islands'}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 uppercase font-bold block">Gross Tonnage</span>
+                      <strong className="font-mono font-bold text-slate-800">{ship.grossTonnage || '32,500'} GT</strong>
+                    </div>
+                  </div>
+
+                  {/* 3. Official Table of Operations */}
+                  <div className="relative z-10 overflow-x-auto border border-slate-300 rounded-lg bg-transparent">
+                    <table className="w-full text-left text-[11px] table-fixed bg-transparent">
+                      <thead className="bg-slate-100/80 text-slate-900 border-b border-slate-300 text-[10px] font-black uppercase">
                       <tr>
                         <th className="py-2 px-2 w-[6%] text-center border-r border-slate-200">No.</th>
                         <th className="py-2 px-2.5 w-[12%] border-r border-slate-200">Date/Time (UTC)</th>
@@ -1899,39 +2044,40 @@ export const BallastWaterRecordBook: React.FC<BallastWaterRecordBookProps> = ({
                   </table>
                 </div>
 
-                {/* 4. Master Legal Certification of True Copy Box */}
-                <div className="mt-8 p-5 border-2 border-slate-900 rounded-xl space-y-4 bg-slate-50">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-900">
-                    <Award className="w-4 h-4 text-[#7b0b76]" /> Master Certification of True Copy (IMO MEPC.372(80) §6)
-                  </div>
-                  <p className="text-xs text-slate-700 leading-relaxed">
-                    I, the undersigned Master of M/V <strong className="text-slate-950">{ship.name}</strong>, IMO:{' '}
-                    <strong className="text-slate-950">{ship.imo}</strong>, hereby certify that this transcript is a true,
-                    unaltered, and authenticated copy of the electronic Ballast Water Record Book entries, extracted from the
-                    Taneet Marine Operating System in accordance with Regulation B-2 of the BWM Convention.
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-3 border-t border-slate-300 text-xs">
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-500 block">Master Signature</span>
-                      <div className="mt-2 font-['Montserrat',sans-serif] font-black text-sm text-[#7b0b76]">
-                        {masterCrewMember?.name || 'Capt. Marcus Vance'}
-                      </div>
-                      <span className="text-[10px] text-slate-500">Master / Captain, {ship.name}</span>
+                  {/* 4. Master Legal Certification of True Copy Box */}
+                  <div className="relative z-10 mt-8 p-5 border-2 border-slate-900 rounded-xl space-y-4 bg-slate-50/75">
+                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-900">
+                      <Award className="w-4 h-4 text-[#7b0b76]" /> Master Certification of True Copy (IMO MEPC.372(80) §6)
                     </div>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      I, the undersigned Master of M/V <strong className="text-slate-950">{ship.name}</strong>, IMO:{' '}
+                      <strong className="text-slate-950">{ship.imo}</strong>, hereby certify that this transcript is a true,
+                      unaltered, and authenticated copy of the electronic Ballast Water Record Book entries, extracted from the
+                      Taneet Marine Operating System in accordance with Regulation B-2 of the BWM Convention.
+                    </p>
 
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-500 block">Date of Certification</span>
-                      <div className="mt-2 font-mono font-bold text-sm text-slate-900">
-                        {getTodayDDMMYYYY()}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-3 border-t border-slate-300 text-xs">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Master Signature</span>
+                        <div className="mt-2 font-['Montserrat',sans-serif] font-black text-sm text-[#7b0b76]">
+                          {masterCrewMember?.name || 'Capt. Marcus Vance'}
+                        </div>
+                        <span className="text-[10px] text-slate-500">Master / Captain, {ship.name}</span>
                       </div>
-                      <span className="text-[10px] text-slate-500">Official Electronic Timestamp</span>
-                    </div>
 
-                    <div className="p-3 border-2 border-dashed border-slate-400 rounded-lg text-center flex flex-col justify-center items-center min-h-[60px]">
-                      <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">
-                        OFFICIAL SHIP STAMP / EMBOSSED SEAL
-                      </span>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Date of Certification</span>
+                        <div className="mt-2 font-mono font-bold text-sm text-slate-900">
+                          {getTodayDDMMYYYY()}
+                        </div>
+                        <span className="text-[10px] text-slate-500">Official Electronic Timestamp</span>
+                      </div>
+
+                      <div className="p-3 border-2 border-dashed border-slate-400 rounded-lg text-center flex flex-col justify-center items-center min-h-[60px]">
+                        <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">
+                          OFFICIAL SHIP STAMP / EMBOSSED SEAL
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
