@@ -159,7 +159,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
     setInternalActiveTab(tab);
     if (onTabChange) onTabChange(tab);
   };
-  const [activeLogbookTab, setActiveLogbookTab] = useState<'visitors' | 'ballast' | 'sewage'>('ballast');
+  const [activeLogbookTab, setActiveLogbookTab] = useState<'visitors' | 'ballast' | 'sewage' | 'mrv_seemp'>('ballast');
   const [activeDocTab, setActiveDocTab] = useState<'certifications' | 'technical_documentation' | 'misc'>('certifications');
   const [activeMaintTab, setActiveMaintTab] = useState<'active' | 'logs' | 'procurement'>('active');
   const [maintenanceFilter, setMaintenanceFilter] = useState<'all' | 'open' | 'in_progress' | 'completed'>('all');
@@ -1950,6 +1950,24 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
               <Recycle className="w-4 h-4 text-[#7b0b76] dark:text-[#7b0b76]" />
               <span>Sewage & Grey Water Log</span>
             </button>
+
+            <button
+              onClick={() => setActiveLogbookTab('mrv_seemp')}
+              className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
+                activeLogbookTab === 'mrv_seemp'
+                  ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-10 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
+                  : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
+              }`}
+            >
+              {activeLogbookTab === 'mrv_seemp' && (
+                <motion.div
+                  layoutId="activeLogbookTabBottomLine"
+                  className="absolute bottom-0 left-0 right-0 h-1 bg-[var(--color-primary)] rounded-none z-10"
+                />
+              )}
+              <Gauge className="w-4 h-4 text-[#28ada4]" />
+              <span>MRV &amp; SEEMP Part II</span>
+            </button>
           </div>
 
           {/* Folder Content Container */}
@@ -2463,6 +2481,34 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
           </div>
         );
       })()}
+
+      {/* SUB-TAB 4: MRV & SEEMP PART II */}
+      {activeLogbookTab === 'mrv_seemp' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--color-glass-border)] pb-4">
+            <div>
+              <h2 className="font-['Montserrat',sans-serif] font-bold text-xl text-[var(--text-main)] flex items-center gap-2">
+                <Gauge className="w-5 h-5 text-[#28ada4]" />
+                MRV &amp; SEEMP Part II
+              </h2>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                EU MRV monitoring and IMO Ship Energy Efficiency Management Plan (SEEMP Part II) records for{' '}
+                <strong className="text-[var(--text-main)]">{ship.name}</strong> ({ship.imo}).
+              </p>
+            </div>
+          </div>
+
+          <div className="mozuk-glass-card rounded-2xl p-10 text-center border border-[var(--color-glass-border)] text-[var(--text-muted)]">
+            <Gauge className="w-10 h-10 text-[#28ada4] mx-auto mb-3 opacity-80" />
+            <h3 className="font-['Montserrat',sans-serif] font-extrabold text-base text-[var(--text-main)]">
+              MRV &amp; SEEMP Part II Module Ready
+            </h3>
+            <p className="text-xs max-w-md mx-auto mt-1.5 leading-relaxed">
+              This section has been created under Logbooks and is ready for MRV &amp; SEEMP Part II reporting workflows.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   </div>
 )}
