@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -126,6 +126,27 @@ export const MrvSeempModule: React.FC<MrvSeempModuleProps> = ({ ship, onUpdateSh
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedSegmentId, setExpandedSegmentId] = useState<string | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const exportBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [exportMenuPos, setExportMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const updatePosition = () => {
+      const btn = exportBtnRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const menuWidth = 288; // w-72
+      const left = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12));
+      setExportMenuPos({ top: rect.bottom + 8, left });
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isExportMenuOpen]);
 
   // Modals
   const [isEntryModalOpen, setIsEntryModalOpen] = useState(false);
@@ -544,6 +565,7 @@ export const MrvSeempModule: React.FC<MrvSeempModuleProps> = ({ ship, onUpdateSh
             {/* Export Dropdown */}
             <div className="relative">
               <button
+                ref={exportBtnRef}
                 type="button"
                 onClick={() => setIsExportMenuOpen((prev) => !prev)}
                 className="px-4 py-2.5 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-950 font-bold text-xs flex items-center gap-2 shadow-sm hover:opacity-90 transition cursor-pointer"
@@ -553,63 +575,69 @@ export const MrvSeempModule: React.FC<MrvSeempModuleProps> = ({ ship, onUpdateSh
                 <ChevronDown className="w-3.5 h-3.5 opacity-80" />
               </button>
 
-              {isExportMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setIsExportMenuOpen(false)}
-                  />
-                  <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-[var(--color-bg-alt)] border border-[var(--color-glass-border-hover)] shadow-2xl p-2 z-40 text-xs space-y-1">
-                    <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--color-glass-border)]">
-                      Reporting Year {activeYear}
+              {isExportMenuOpen &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                  <>
+                    <div
+                      className="fixed inset-0 z-[998]"
+                      onClick={() => setIsExportMenuOpen(false)}
+                    />
+                    <div
+                      style={{ top: `${exportMenuPos.top}px`, left: `${exportMenuPos.left}px` }}
+                      className="fixed w-72 rounded-2xl bg-[var(--color-bg-alt)] border border-[var(--color-glass-border-hover)] shadow-2xl p-2 z-[999] text-xs space-y-1"
+                    >
+                      <div className="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--color-glass-border)]">
+                        Reporting Year {activeYear}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleExportExcel}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-[#28ada4]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
+                      >
+                        <FileSpreadsheet className="w-4 h-4 text-[#28ada4] shrink-0" />
+                        <div>
+                          <div className="font-extrabold text-[var(--text-main)]">Excel Verifier Workbook (.xls)</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">3 tabs: Voyage, Port Stay &amp; BDN Log</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-[#28ada4]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
+                      >
+                        <FileText className="w-4 h-4 text-[#28ada4] shrink-0" />
+                        <div>
+                          <div className="font-extrabold text-[var(--text-main)]">Flat Ledger CSV (.csv)</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">All voyages &amp; port stays for {activeYear}</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportThetisJson}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-[#7b0b76]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
+                      >
+                        <FileCode2 className="w-4 h-4 text-[#7b0b76] shrink-0" />
+                        <div>
+                          <div className="font-extrabold text-[var(--text-main)]">THETIS-MRV Structured JSON</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">EMSA / verifier-ready JSON schema</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportThetisXml}
+                        className="w-full px-3 py-2 rounded-xl hover:bg-[#7b0b76]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
+                      >
+                        <FileCode2 className="w-4 h-4 text-[#7b0b76] shrink-0" />
+                        <div>
+                          <div className="font-extrabold text-[var(--text-main)]">THETIS-MRV Structured XML</div>
+                          <div className="text-[10px] text-[var(--text-muted)]">Mandatory fields XML for upload</div>
+                        </div>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleExportExcel}
-                      className="w-full px-3 py-2 rounded-xl hover:bg-[#28ada4]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
-                    >
-                      <FileSpreadsheet className="w-4 h-4 text-[#28ada4] shrink-0" />
-                      <div>
-                        <div className="font-extrabold text-[var(--text-main)]">Excel Verifier Workbook (.xls)</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">3 tabs: Voyage, Port Stay &amp; BDN Log</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportCsv}
-                      className="w-full px-3 py-2 rounded-xl hover:bg-[#28ada4]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
-                    >
-                      <FileText className="w-4 h-4 text-[#28ada4] shrink-0" />
-                      <div>
-                        <div className="font-extrabold text-[var(--text-main)]">Flat Ledger CSV (.csv)</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">All voyages &amp; port stays for {activeYear}</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportThetisJson}
-                      className="w-full px-3 py-2 rounded-xl hover:bg-[#7b0b76]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
-                    >
-                      <FileCode2 className="w-4 h-4 text-[#7b0b76] shrink-0" />
-                      <div>
-                        <div className="font-extrabold text-[var(--text-main)]">THETIS-MRV Structured JSON</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">EMSA / verifier-ready JSON schema</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleExportThetisXml}
-                      className="w-full px-3 py-2 rounded-xl hover:bg-[#7b0b76]/12 text-left flex items-center gap-2.5 transition cursor-pointer"
-                    >
-                      <FileCode2 className="w-4 h-4 text-[#7b0b76] shrink-0" />
-                      <div>
-                        <div className="font-extrabold text-[var(--text-main)]">THETIS-MRV Structured XML</div>
-                        <div className="text-[10px] text-[var(--text-muted)]">Mandatory fields XML for upload</div>
-                      </div>
-                    </button>
-                  </div>
-                </>
-              )}
+                  </>,
+                  document.body
+                )}
             </div>
 
             {/* Quick Log Entry Button */}
