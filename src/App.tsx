@@ -13,6 +13,7 @@ import { DashboardView } from './components/DashboardView';
 import { NotFoundPage } from './components/NotFoundPage';
 import { DEFAULT_CREW_AVATARS, getCrewAvatarUrl } from './utils/crewAvatars';
 import { formatDate, getTodayDDMMYYYY } from './utils/dateFormatter';
+import { INITIAL_SHIP_EMISSIONS_DATA } from './lib/emissions/seedData';
 import { Plus, Sun, Moon, ShieldCheck, Wrench, Users, FileCheck, Ship as ShipIcon, Building2, Globe, Phone, Edit, LogOut, LayoutDashboard, Anchor, PanelLeftClose, PanelLeftOpen, Contact, ChevronDown, BookOpen, Droplets } from 'lucide-react';
 
 export function App() {
@@ -726,11 +727,17 @@ export function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Synchronized Ships with Crew from companyCrew database
-  const ships: Ship[] = rawShips.map((ship) => ({
-    ...ship,
-    crew: companyCrew.filter((c) => c.assignedShipId === ship.id),
-  }));
+  // Synchronized Ships with Crew from companyCrew database & initial MRV/SEEMP seed data
+  const ships: Ship[] = rawShips.map((ship) => {
+    const seed = INITIAL_SHIP_EMISSIONS_DATA[ship.id];
+    return {
+      ...ship,
+      emissionProfile: ship.emissionProfile || seed?.emissionProfile,
+      bunkerDeliveryNotes: ship.bunkerDeliveryNotes ?? seed?.bunkerDeliveryNotes ?? [],
+      operationalReports: ship.operationalReports ?? seed?.operationalReports ?? [],
+      crew: companyCrew.filter((c) => c.assignedShipId === ship.id),
+    };
+  });
 
   const selectedShip = ships.find((s) => s.id === selectedShipId) || null;
 

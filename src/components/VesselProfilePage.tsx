@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Ship, CrewMember, TechnicalDoc, MaintenanceLog, VesselHistoryEntry, VisitorLog, BallastWaterLog, SewageWaterLog, ProcurementOrder, getEffectiveVesselHistory } from '../types/vessel';
 import { BallastWaterRecordBook } from './BallastWaterRecordBook';
+import { MrvSeempModule } from './MrvSeempModule';
 import {
   ArrowLeft,
   User,
@@ -1896,10 +1897,10 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
       {activeTab === 'logbooks' && (
         <div className="space-y-6">
           {/* Folder Sub-Tabs Bar */}
-          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-0.5 border-b border-[var(--color-glass-border)]">
+          <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto pb-0.5 border-b border-[var(--color-glass-border)]">
             <button
               onClick={() => setActiveLogbookTab('ballast')}
-              className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 ${
+              className={`relative px-3.5 sm:px-4 py-3 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeLogbookTab === 'ballast'
                   ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-10 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
                   : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
@@ -1917,7 +1918,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
 
             <button
               onClick={() => setActiveLogbookTab('visitors')}
-              className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 ${
+              className={`relative px-3.5 sm:px-4 py-3 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeLogbookTab === 'visitors'
                   ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-10 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
                   : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
@@ -1935,7 +1936,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
 
             <button
               onClick={() => setActiveLogbookTab('sewage')}
-              className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 ${
+              className={`relative px-3.5 sm:px-4 py-3 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeLogbookTab === 'sewage'
                   ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-10 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
                   : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
@@ -1953,7 +1954,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
 
             <button
               onClick={() => setActiveLogbookTab('mrv_seemp')}
-              className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative px-3.5 sm:px-4 py-3 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeLogbookTab === 'mrv_seemp'
                   ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-10 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
                   : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
@@ -2484,30 +2485,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
 
       {/* SUB-TAB 4: MRV & SEEMP PART II */}
       {activeLogbookTab === 'mrv_seemp' && (
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--color-glass-border)] pb-4">
-            <div>
-              <h2 className="font-['Montserrat',sans-serif] font-bold text-xl text-[var(--text-main)] flex items-center gap-2">
-                <Gauge className="w-5 h-5 text-[#28ada4]" />
-                MRV &amp; SEEMP Part II
-              </h2>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                EU MRV monitoring and IMO Ship Energy Efficiency Management Plan (SEEMP Part II) records for{' '}
-                <strong className="text-[var(--text-main)]">{ship.name}</strong> ({ship.imo}).
-              </p>
-            </div>
-          </div>
-
-          <div className="mozuk-glass-card rounded-2xl p-10 text-center border border-[var(--color-glass-border)] text-[var(--text-muted)]">
-            <Gauge className="w-10 h-10 text-[#28ada4] mx-auto mb-3 opacity-80" />
-            <h3 className="font-['Montserrat',sans-serif] font-extrabold text-base text-[var(--text-main)]">
-              MRV &amp; SEEMP Part II Module Ready
-            </h3>
-            <p className="text-xs max-w-md mx-auto mt-1.5 leading-relaxed">
-              This section has been created under Logbooks and is ready for MRV &amp; SEEMP Part II reporting workflows.
-            </p>
-          </div>
-        </div>
+        <MrvSeempModule ship={ship} onUpdateShip={onUpdateShip} />
       )}
     </div>
   </div>

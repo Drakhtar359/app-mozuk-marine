@@ -138,6 +138,193 @@ export interface ProcurementOrder {
   remarks?: string;
 }
 
+// ============================================================================
+// EU MRV (Reg. 2015/757 & 2023/957), EU ETS & IMO DCS (SEEMP Part II) MODELS
+// ============================================================================
+
+export type FuelGrade = 'HFO' | 'LFO' | 'MDO_MGO' | 'LNG' | 'BIOFUEL' | 'METHANOL';
+
+export type MonitoringMethod =
+  | 'BDN_STOCKTAKE'
+  | 'BUNKER_TANK_MONITORING'
+  | 'FLOW_METERS'
+  | 'DIRECT_CO2';
+
+export type OperationalEventType =
+  | 'DEPARTURE'
+  | 'NOON'
+  | 'ARRIVAL'
+  | 'ANCHOR_DROP'
+  | 'ANCHOR_UP'
+  | 'DRIFTING';
+
+export type EuMrvScope = 'INTRA_EEA' | 'INCOMING_EEA' | 'OUTGOING_EEA' | 'NON_EEA';
+
+export type ConsumerKey = 'me' | 'ae' | 'boiler' | 'igg';
+
+export type FuelByGrade = Partial<Record<FuelGrade, number>>;
+
+export interface FuelConsumedByConsumer {
+  me: FuelByGrade;
+  ae: FuelByGrade;
+  boiler: FuelByGrade;
+  igg: FuelByGrade;
+}
+
+export interface PortRecord {
+  un_locode: string;
+  name: string;
+  country_code: string;
+  is_eea: boolean;
+  is_outermost_region?: boolean;
+}
+
+export interface VesselEmissionProfile {
+  vessel_id: string;
+  imo_number: string;
+  ship_type: string;
+  gross_tonnage: number;
+  net_tonnage: number;
+  deadweight_tonnage: number;
+  eedi_eexi_value?: number;
+  monitoring_method: MonitoringMethod;
+  lng_methane_slip_percent?: number; // Configurable engine methane slip % (C_slip), e.g., 3.1 for Otto dual-fuel
+  initial_rob: FuelByGrade;
+}
+
+export interface BunkerDeliveryNote {
+  id: string;
+  vessel_id: string;
+  bdn_number: string;
+  bunkering_date_utc: string; // ISO-8601 strict UTC
+  port_un_locode: string;
+  fuel_grade: FuelGrade;
+  mass_mt: number;
+  density_kg_m3: number;
+  sulfur_percent: number;
+  lcv_mj_kg: number;
+  custom_ef_co2?: number | null;
+  custom_ef_ch4?: number | null;
+  custom_ef_n2o?: number | null;
+  supplier?: string;
+  remarks?: string;
+}
+
+export interface OperationalReport {
+  id: string;
+  vessel_id: string;
+  voyage_number: string;
+  event_type: OperationalEventType;
+  timestamp_utc: string; // ISO-8601 strict UTC
+  port_un_locode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  distance_over_ground_nm: number;
+  steaming_hours: number;
+  cargo_carried_mt: number;
+  fuel_consumed_by_consumer: FuelConsumedByConsumer;
+  rob_snapshot: FuelByGrade;
+  remarks?: string;
+}
+
+export interface ValidationIssue {
+  id: string;
+  reportId: string;
+  voyageNumber: string;
+  timestampUtc: string;
+  code:
+    | 'ROB_MASS_BALANCE'
+    | 'TIMELINE_OVERLAP'
+    | 'TIMELINE_GAP'
+    | 'SPEED_PLAUSIBILITY'
+    | 'ME_CONSUMPTION_ZERO_DISTANCE'
+    | 'CARGO_EXCEEDS_DWT';
+  severity: 'warning' | 'error';
+  message: string;
+}
+
+export interface EmissionsBreakdown {
+  co2_mt: number;
+  ch4_mt: number;
+  n2o_mt: number;
+  co2e_mt: number;
+}
+
+export interface LedgerSegment {
+  id: string;
+  segmentType: 'VOYAGE_LEG' | 'PORT_STAY';
+  voyageNumber: string;
+  year: number;
+  fromPort: string;
+  toPort: string;
+  fromPortName: string;
+  toPortName: string;
+  startUtc: string;
+  endUtc: string;
+  isOngoing: boolean;
+  scope: EuMrvScope;
+  isEuMrvApplicable: boolean;
+  etsFactor: number; // 1.0 (Intra-EEA / EEA Port), 0.5 (In/Out EEA), 0.0 (Non-EEA)
+  distanceNm: number;
+  hours: number;
+  cargoCarriedMt: number;
+  transportWorkTnm: number; // Cargo MT * Distance NM
+  fuelTotalMt: number;
+  fuelAtSeaMt: number;
+  fuelAtBerthMt: number;
+  fuelByGrade: Record<FuelGrade, number>;
+  fuelByConsumer: Record<ConsumerKey, number>;
+  emissions: EmissionsBreakdown;
+  etsExposureCo2eMt: number;
+  gFuelPerTnm: number | null;
+  gCo2PerTnm: number | null;
+  reportIds: string[];
+  validationIssues: ValidationIssue[];
+  validationStatus: 'VERIFIED_OK' | 'NEEDS_REVIEW';
+}
+
+export interface ImoDcsAnnualSummary {
+  year: number;
+  totalFuelMt: number;
+  fuelByGrade: Record<FuelGrade, number>;
+  totalDistanceNm: number;
+  totalHoursUnderway: number;
+  totalTransportWorkTnm: number;
+  totalEmissions: EmissionsBreakdown;
+  avgGFuelPerTnm: number | null;
+  avgGCo2PerTnm: number | null;
+}
+
+export interface EuMrvAnnualSummary {
+  year: number;
+  totalVoyagesCount: number;
+  totalPortStaysCount: number;
+  totalFuelMt: number;
+  fuelAtSeaMt: number;
+  fuelAtBerthMt: number;
+  fuelByGrade: Record<FuelGrade, number>;
+  fuelByConsumer: Record<ConsumerKey, number>;
+  totalDistanceNm: number;
+  totalHoursAtSea: number;
+  totalHoursAtBerth: number;
+  totalTransportWorkTnm: number;
+  emissions: EmissionsBreakdown;
+  emissionsAtSea: EmissionsBreakdown;
+  emissionsAtBerth: EmissionsBreakdown;
+  euEtsSurrenderCo2eMt: number;
+  avgGFuelPerTnm: number | null;
+  avgGCo2PerTnm: number | null;
+}
+
+export interface EmissionsCalculationResult {
+  segments: LedgerSegment[];
+  validationIssues: ValidationIssue[];
+  imoDcsByYear: Record<number, ImoDcsAnnualSummary>;
+  euMrvByYear: Record<number, EuMrvAnnualSummary>;
+  availableYears: number[];
+  latestRob: FuelByGrade;
+}
+
 export interface Ship {
   id: string;
   name: string;
@@ -154,6 +341,9 @@ export interface Ship {
   ballastWaterLogs?: BallastWaterLog[];
   sewageWaterLogs?: SewageWaterLog[];
   procurementOrders?: ProcurementOrder[];
+  emissionProfile?: VesselEmissionProfile;
+  bunkerDeliveryNotes?: BunkerDeliveryNote[];
+  operationalReports?: OperationalReport[];
   addedAt: string;
 }
 
