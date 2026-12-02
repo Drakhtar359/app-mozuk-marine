@@ -69,8 +69,8 @@ interface VesselProfilePageProps {
   onUpdateShip: (updatedShip: Ship) => void;
   onAssignExistingCrewToShip?: (crewId: string, role?: string, signOnDate?: string, signOnLocation?: string) => void;
   onUnassignCrewFromShip?: (crewId: string) => void;
-  activeTab?: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'ballast';
-  onTabChange?: (tab: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'ballast') => void;
+  activeTab?: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast';
+  onTabChange?: (tab: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast') => void;
 }
 
 interface StandardCrewCardProps {
@@ -154,13 +154,13 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
   activeTab: controlledActiveTab,
   onTabChange,
 }) => {
-  const [internalActiveTab, setInternalActiveTab] = useState<'crew' | 'documents' | 'maintenance' | 'logbooks'>('crew');
+  const [internalActiveTab, setInternalActiveTab] = useState<'crew' | 'documents' | 'maintenance' | 'logbooks' | 'mrv_seemp'>('crew');
   const activeTab = controlledActiveTab || internalActiveTab;
-  const setActiveTab = (tab: 'crew' | 'documents' | 'maintenance' | 'logbooks') => {
+  const setActiveTab = (tab: 'crew' | 'documents' | 'maintenance' | 'logbooks' | 'mrv_seemp') => {
     setInternalActiveTab(tab);
     if (onTabChange) onTabChange(tab);
   };
-  const [activeLogbookTab, setActiveLogbookTab] = useState<'visitors' | 'ballast' | 'sewage' | 'mrv_seemp'>('ballast');
+  const [activeLogbookTab, setActiveLogbookTab] = useState<'visitors' | 'ballast' | 'sewage'>('ballast');
   const [activeDocTab, setActiveDocTab] = useState<'certifications' | 'technical_documentation' | 'misc'>('certifications');
   const [activeMaintTab, setActiveMaintTab] = useState<'active' | 'logs' | 'procurement'>('active');
   const [maintenanceFilter, setMaintenanceFilter] = useState<'all' | 'open' | 'in_progress' | 'completed'>('all');
@@ -1951,24 +1951,6 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
               <Recycle className="w-4 h-4 text-[#7b0b76] dark:text-[#7b0b76]" />
               <span>Sewage & Grey Water Log</span>
             </button>
-
-            <button
-              onClick={() => setActiveLogbookTab('mrv_seemp')}
-              className={`relative px-3.5 sm:px-4 py-3 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
-                activeLogbookTab === 'mrv_seemp'
-                  ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-10 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
-                  : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
-              }`}
-            >
-              {activeLogbookTab === 'mrv_seemp' && (
-                <motion.div
-                  layoutId="activeLogbookTabBottomLine"
-                  className="absolute bottom-0 left-0 right-0 h-1 bg-[var(--color-primary)] rounded-none z-10"
-                />
-              )}
-              <Gauge className="w-4 h-4 text-[#28ada4]" />
-              <span>MRV &amp; SEEMP Part II</span>
-            </button>
           </div>
 
           {/* Folder Content Container */}
@@ -2482,14 +2464,14 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
           </div>
         );
       })()}
-
-      {/* SUB-TAB 4: MRV & SEEMP PART II */}
-      {activeLogbookTab === 'mrv_seemp' && (
-        <MrvSeempModule ship={ship} onUpdateShip={onUpdateShip} />
-      )}
     </div>
   </div>
 )}
+
+      {/* SECTION 5: MRV & SEEMP PART II (EU MRV, EU ETS & IMO DCS) */}
+      {activeTab === 'mrv_seemp' && (
+        <MrvSeempModule ship={ship} onUpdateShip={onUpdateShip} />
+      )}
 
       {/* DIRECT TAB: BALLAST WATER RECORD BOOK (eBWRB) */}
       {activeTab === 'ballast' && (

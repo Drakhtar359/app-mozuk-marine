@@ -14,7 +14,7 @@ import { NotFoundPage } from './components/NotFoundPage';
 import { DEFAULT_CREW_AVATARS, getCrewAvatarUrl } from './utils/crewAvatars';
 import { formatDate, getTodayDDMMYYYY } from './utils/dateFormatter';
 import { INITIAL_SHIP_EMISSIONS_DATA } from './lib/emissions/seedData';
-import { Plus, Sun, Moon, ShieldCheck, Wrench, Users, FileCheck, Ship as ShipIcon, Building2, Globe, Phone, Edit, LogOut, LayoutDashboard, Anchor, PanelLeftClose, PanelLeftOpen, Contact, ChevronDown, BookOpen, Droplets } from 'lucide-react';
+import { Plus, Sun, Moon, ShieldCheck, Wrench, Users, FileCheck, Ship as ShipIcon, Building2, Globe, Phone, Edit, LogOut, LayoutDashboard, Anchor, PanelLeftClose, PanelLeftOpen, Contact, ChevronDown, BookOpen, Droplets, Gauge } from 'lucide-react';
 
 export function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -707,7 +707,7 @@ export function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [attemptedPath, setAttemptedPath] = useState<string>('');
   const [selectedShipId, setSelectedShipId] = useState<string | null>(null);
-  const [activeShipTab, setActiveShipTab] = useState<'crew' | 'maintenance' | 'documents' | 'logbooks' | 'ballast'>('crew');
+  const [activeShipTab, setActiveShipTab] = useState<'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast'>('crew');
   const [selectedCrewForProfile, setSelectedCrewForProfile] = useState<CrewMember | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false);
@@ -744,7 +744,7 @@ export function App() {
   // URL & IMO Navigation Routing logic
   const handleSelectShip = (
     ship: Ship | null,
-    initialTab: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'ballast' = 'crew'
+    initialTab: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast' = 'crew'
   ) => {
     if (ship) {
       const imoSlug = ship.imo ? ship.imo.replace(/[^0-9]/g, '') || ship.imo.toLowerCase().trim().replace(/\s+/g, '-') : ship.id;
@@ -1134,6 +1134,7 @@ export function App() {
                         { id: 'maintenance' as const, label: 'Maintenance', icon: Wrench },
                         { id: 'documents' as const, label: 'Documents', icon: FileCheck },
                         { id: 'logbooks' as const, label: 'Logbooks', icon: BookOpen },
+                        { id: 'mrv_seemp' as const, label: 'MRV & SEEMP Part II', icon: Gauge },
                       ].map((sub) => {
                         const isActive = activeShipTab === sub.id;
                         const IconComp = sub.icon;
