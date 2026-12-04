@@ -708,7 +708,7 @@ export function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [attemptedPath, setAttemptedPath] = useState<string>('');
   const [selectedShipId, setSelectedShipId] = useState<string | null>(null);
-  const [activeShipTab, setActiveShipTab] = useState<'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast'>('crew');
+  const [activeShipTab, setActiveShipTab] = useState<'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast'>('documents');
   const [selectedCrewForProfile, setSelectedCrewForProfile] = useState<CrewMember | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false);
@@ -748,7 +748,7 @@ export function App() {
   // URL & IMO Navigation Routing logic
   const handleSelectShip = (
     ship: Ship | null,
-    initialTab: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast' = 'crew'
+    initialTab: 'crew' | 'maintenance' | 'documents' | 'logbooks' | 'mrv_seemp' | 'ballast' = 'documents'
   ) => {
     if (ship) {
       const imoSlug = ship.imo ? ship.imo.replace(/[^0-9]/g, '') || ship.imo.toLowerCase().trim().replace(/\s+/g, '-') : ship.id;
@@ -1118,7 +1118,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => {
-                        handleSelectShip(selectedShip, 'crew');
+                        handleSelectShip(selectedShip, 'documents');
                       }}
                       title={selectedShip.name}
                       className={`w-full h-10 flex items-center ${
@@ -1134,10 +1134,10 @@ export function App() {
                     {/* Subsections under the Ship Menu with Continuous Left Teal Line & Sliding Highlight */}
                     <div className="w-full flex flex-col bg-white">
                       {[
+                        { id: 'documents' as const, label: 'Vessel Documents', icon: FileCheck },
                         { id: 'crew' as const, label: 'Crew', icon: Users },
+                        { id: 'logbooks' as const, label: 'Digital Logbooks', icon: BookOpen },
                         { id: 'maintenance' as const, label: 'Maintenance & Spares', icon: Wrench },
-                        { id: 'documents' as const, label: 'Documents', icon: FileCheck },
-                        { id: 'logbooks' as const, label: 'Logbooks', icon: BookOpen },
                         { id: 'mrv_seemp' as const, label: 'MRV & SEEMP Part II', icon: Gauge },
                       ].map((sub) => {
                         const isActive = activeShipTab === sub.id;
