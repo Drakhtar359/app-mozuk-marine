@@ -125,6 +125,42 @@ export interface SewageWaterLog {
   remarks?: string;
 }
 
+export type MachinerySystemCategory =
+  | 'Main Propulsion'
+  | 'Auxiliary Power'
+  | 'Boilers & Steam'
+  | 'Deck & Cargo Machinery'
+  | 'Pumps & Purifiers'
+  | 'Steering & Navigation'
+  | 'Safety & Environmental';
+
+export interface OnboardMachine {
+  id: string;
+  code: string;
+  name: string;
+  category: MachinerySystemCategory;
+  manufacturer: string;
+  model: string;
+  serialNumber?: string;
+  location: string;
+  runningHours?: number;
+}
+
+export interface SparePartItem {
+  id: string;
+  machineId: string;
+  partName: string;
+  partNumber: string;
+  maker: string;
+  quantityOnBoard: number;
+  minRequiredQty: number;
+  unit: string;
+  storageLocation: string;
+  critical: boolean;
+  lastUpdated?: string;
+  remarks?: string;
+}
+
 export interface ProcurementOrder {
   id: string;
   partName: string;
@@ -135,6 +171,8 @@ export interface ProcurementOrder {
   quantity: number;
   status: 'ordered' | 'in_transit' | 'delivered';
   officerInCharge?: string;
+  machineId?: string;
+  machineName?: string;
   remarks?: string;
 }
 
@@ -341,6 +379,8 @@ export interface Ship {
   ballastWaterLogs?: BallastWaterLog[];
   sewageWaterLogs?: SewageWaterLog[];
   procurementOrders?: ProcurementOrder[];
+  machines?: OnboardMachine[];
+  spareParts?: SparePartItem[];
   emissionProfile?: VesselEmissionProfile;
   bunkerDeliveryNotes?: BunkerDeliveryNote[];
   operationalReports?: OperationalReport[];

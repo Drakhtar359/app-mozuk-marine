@@ -1,8 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Ship, CrewMember, TechnicalDoc, MaintenanceLog, VesselHistoryEntry, VisitorLog, BallastWaterLog, SewageWaterLog, ProcurementOrder, getEffectiveVesselHistory } from '../types/vessel';
+import { Ship, CrewMember, TechnicalDoc, MaintenanceLog, VesselHistoryEntry, VisitorLog, BallastWaterLog, SewageWaterLog, ProcurementOrder, OnboardMachine, SparePartItem, getEffectiveVesselHistory } from '../types/vessel';
 import { BallastWaterRecordBook } from './BallastWaterRecordBook';
 import { MrvSeempModule } from './MrvSeempModule';
+import { SparePartsInventoryPanel } from './SparePartsInventoryPanel';
 import {
   ArrowLeft,
   User,
@@ -162,7 +163,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
   };
   const [activeLogbookTab, setActiveLogbookTab] = useState<'visitors' | 'ballast' | 'sewage'>('ballast');
   const [activeDocTab, setActiveDocTab] = useState<'certifications' | 'technical_documentation' | 'misc'>('certifications');
-  const [activeMaintTab, setActiveMaintTab] = useState<'active' | 'logs' | 'procurement'>('active');
+  const [activeMaintTab, setActiveMaintTab] = useState<'active' | 'inventory' | 'logs' | 'procurement'>('active');
   const [maintenanceFilter, setMaintenanceFilter] = useState<'all' | 'open' | 'in_progress' | 'completed'>('all');
 
   // Modal & Detail States
@@ -184,6 +185,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
   const [procQuantity, setProcQuantity] = useState('1');
   const [procStatus, setProcStatus] = useState<'ordered' | 'in_transit' | 'delivered'>('ordered');
   const [procOfficer, setProcOfficer] = useState('');
+  const [procMachineId, setProcMachineId] = useState('');
   const [procRemarks, setProcRemarks] = useState('');
 
   // Form & Filter states for Ballast Water Record Book
@@ -769,9 +771,23 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
   };
 
   // Procurement Handlers
+  const handleQuickRequisitionFromSpare = (part: SparePartItem, machine: OnboardMachine) => {
+    setProcPartName(part.partName);
+    setProcPartNumber(part.partNumber);
+    setProcProvider(part.maker || machine.manufacturer);
+    setProcMachineId(machine.id);
+    const shortfall = Math.max(1, part.minRequiredQty - part.quantityOnBoard);
+    setProcQuantity(String(shortfall));
+    setProcStatus('ordered');
+    setProcRemarks(`Replenishment for [${machine.code}] ${machine.name} (ROB: ${part.quantityOnBoard}/${part.minRequiredQty} ${part.unit}).`);
+    setIsAddProcurementModalOpen(true);
+  };
+
   const handleAddProcurementOrder = (e: React.FormEvent) => {
     e.preventDefault();
     if (!procPartName.trim()) return;
+
+    const linkedMachine = (ship.machines || []).find((m) => m.id === procMachineId);
 
     const newOrder: ProcurementOrder = {
       id: `po-${Date.now()}`,
@@ -783,6 +799,8 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
       quantity: parseInt(procQuantity) || 1,
       status: procStatus,
       officerInCharge: procOfficer.trim() || 'Chief Engineer',
+      machineId: linkedMachine?.id,
+      machineName: linkedMachine ? `[${linkedMachine.code}] ${linkedMachine.name}` : undefined,
       remarks: procRemarks.trim(),
     };
 
@@ -799,6 +817,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
     setProcQuantity('1');
     setProcStatus('ordered');
     setProcOfficer('');
+    setProcMachineId('');
     setProcRemarks('');
     setIsAddProcurementModalOpen(false);
   };
@@ -811,8 +830,29 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
   };
 
   const handleUpdateProcurementStatus = (id: string, newStatus: 'ordered' | 'in_transit' | 'delivered') => {
+    const targetOrder = (ship.procurementOrders || []).find((p) => p.id === id);
+    let updatedSpareParts = ship.spareParts;
+
+    // Auto-increment matching machine-indexed spare part stock when order is marked delivered
+    if (newStatus === 'delivered' && targetOrder && targetOrder.status !== 'delivered' && ship.spareParts) {
+      const normalizedPn = targetOrder.partNumber.trim().toLowerCase();
+      updatedSpareParts = ship.spareParts.map((sp) => {
+        const pnMatches = normalizedPn !== '' && sp.partNumber.trim().toLowerCase() === normalizedPn;
+        const machineMatches = !targetOrder.machineId || sp.machineId === targetOrder.machineId;
+        if (pnMatches && machineMatches) {
+          return {
+            ...sp,
+            quantityOnBoard: sp.quantityOnBoard + targetOrder.quantity,
+            lastUpdated: getTodayDDMMYYYY(),
+          };
+        }
+        return sp;
+      });
+    }
+
     onUpdateShip({
       ...ship,
+      spareParts: updatedSpareParts,
       procurementOrders: (ship.procurementOrders || []).map((p) =>
         p.id === id ? { ...p, status: newStatus } : p
       ),
@@ -1156,7 +1196,7 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
         </div>
       )}
 
-      {/* SECTION 2: MAINTENANCE & REPAIR LOG */}
+      {/* SECTION 2: MAINTENANCE & SPARE PARTS INVENTORY */}
       {activeTab === 'maintenance' && (() => {
         const activeRepairs = ship.maintenance.filter(
           (m) => m.status === 'open' || m.status === 'in_progress'
@@ -1165,6 +1205,9 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
           (m) => m.status === 'completed'
         );
         const procurementList = ship.procurementOrders || [];
+        const spareShortagesCount = (ship.spareParts || []).filter(
+          (sp) => sp.quantityOnBoard < sp.minRequiredQty
+        ).length;
 
         return (
           <div className="space-y-6">
@@ -1173,24 +1216,24 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
               <div>
                 <h2 className="font-['Montserrat',sans-serif] font-bold text-xl text-[var(--text-main)] flex items-center gap-2">
                   <Wrench className="w-5 h-5 text-[var(--color-primary)]" />
-                  Vessel Maintenance & Technical Requisitions
+                  Maintenance &amp; Spare Parts Inventory
                 </h2>
                 <p className="text-xs text-[var(--text-muted)] mt-1">
-                  Active work orders, completed machinery repair logs, and spare parts procurement tracking.
+                  Active work orders, machine-indexed onboard spare parts inventory, procurement requisitions, and completed repair logs.
                 </p>
               </div>
 
               {activeMaintTab === 'procurement' ? (
                 <button
                   onClick={() => setIsAddProcurementModalOpen(true)}
-                  className="px-4 py-2 rounded-full btn-mozuk-primary font-bold text-xs flex items-center gap-2 shrink-0 shadow-sm"
+                  className="px-4 py-2 rounded-full btn-mozuk-primary font-bold text-xs flex items-center gap-2 shrink-0 shadow-sm cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Order Spare Parts
                 </button>
-              ) : (
+              ) : activeMaintTab === 'inventory' ? null : (
                 <button
                   onClick={() => setIsAddRepairModalOpen(true)}
-                  className="px-4 py-2 rounded-full btn-mozuk-primary font-bold text-xs flex items-center gap-2 shrink-0 shadow-sm"
+                  className="px-4 py-2 rounded-full btn-mozuk-primary font-bold text-xs flex items-center gap-2 shrink-0 shadow-sm cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Log Work Order
                 </button>
@@ -1198,10 +1241,10 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
             </div>
 
             {/* Folder Sub-Tabs Bar */}
-            <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-0.5 border-b border-[var(--color-glass-border)]">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 border-b border-[var(--color-glass-border)]">
               <button
                 onClick={() => setActiveMaintTab('active')}
-                className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 ${
+                className={`relative px-3.5 sm:px-4 py-2.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
                   activeMaintTab === 'active'
                     ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-20 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
                     : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
@@ -1213,13 +1256,54 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
                     className="absolute bottom-0 left-0 right-0 h-1 bg-[var(--color-primary)] rounded-none z-30"
                   />
                 )}
-                <Wrench className="w-4 h-4 text-[#28ada4]" />
+                <Wrench className="w-4 h-4 text-[#28ada4] shrink-0" />
                 <span>Active Maintenance</span>
               </button>
 
               <button
+                onClick={() => setActiveMaintTab('inventory')}
+                className={`relative px-3.5 sm:px-4 py-2.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeMaintTab === 'inventory'
+                    ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-20 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
+                    : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
+                }`}
+              >
+                {activeMaintTab === 'inventory' && (
+                  <motion.div
+                    layoutId="activeMaintTabBottomLine"
+                    className="absolute bottom-0 left-0 right-0 h-1 bg-[var(--color-primary)] rounded-none z-30"
+                  />
+                )}
+                <Package className="w-4 h-4 text-[#28ada4] shrink-0" />
+                <span>Spare Parts Inventory</span>
+                {spareShortagesCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#7b0b76]/15 text-[#7b0b76] border border-[#7b0b76]/35 text-[9.5px] font-black">
+                    {spareShortagesCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => setActiveMaintTab('procurement')}
+                className={`relative px-3.5 sm:px-4 py-2.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeMaintTab === 'procurement'
+                    ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-20 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
+                    : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
+                }`}
+              >
+                {activeMaintTab === 'procurement' && (
+                  <motion.div
+                    layoutId="activeMaintTabBottomLine"
+                    className="absolute bottom-0 left-0 right-0 h-1 bg-[var(--color-primary)] rounded-none z-30"
+                  />
+                )}
+                <ShoppingCart className="w-4 h-4 text-[#7b0b76] dark:text-[#7b0b76] shrink-0" />
+                <span>Procurement</span>
+              </button>
+
+              <button
                 onClick={() => setActiveMaintTab('logs')}
-                className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 ${
+                className={`relative px-3.5 sm:px-4 py-2.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2 border border-b-0 whitespace-nowrap shrink-0 cursor-pointer ${
                   activeMaintTab === 'logs'
                     ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-20 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
                     : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
@@ -1234,28 +1318,19 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
                 <CheckCircle2 className="w-4 h-4 text-[#28ada4]" />
                 <span>Repair Logs</span>
               </button>
-
-              <button
-                onClick={() => setActiveMaintTab('procurement')}
-                className={`relative px-5 sm:px-6 py-3.5 rounded-none font-extrabold text-xs transition-all duration-200 flex items-center gap-2.5 border border-b-0 whitespace-nowrap shrink-0 ${
-                  activeMaintTab === 'procurement'
-                    ? 'bg-[var(--color-bg-alt)] text-[var(--color-primary)] border-[var(--color-glass-border-hover)] z-20 shadow-[0_-4px_16px_rgba(40,173,164,0.12)]'
-                    : 'bg-[var(--color-bg)]/60 hover:bg-[var(--color-bg-alt)]/80 text-[var(--text-muted)] hover:text-[var(--text-main)] border-[var(--color-glass-border)] z-0 opacity-80 hover:opacity-100'
-                }`}
-              >
-                {activeMaintTab === 'procurement' && (
-                  <motion.div
-                    layoutId="activeMaintTabBottomLine"
-                    className="absolute bottom-0 left-0 right-0 h-1 bg-[var(--color-primary)] rounded-none z-30"
-                  />
-                )}
-                <ShoppingCart className="w-4 h-4 text-[#7b0b76] dark:text-[#7b0b76]" />
-                <span>Procurement</span>
-              </button>
             </div>
 
             {/* Folder Content Body Container */}
             <div className="mozuk-glass-card rounded-b-2xl rounded-tr-2xl rounded-tl-none p-6 sm:p-8 border border-[var(--color-glass-border)] shadow-xl relative">
+              {/* SUB-TAB: SPARE PARTS INVENTORY (MACHINE-INDEXED) */}
+              {activeMaintTab === 'inventory' && (
+                <SparePartsInventoryPanel
+                  ship={ship}
+                  onUpdateShip={onUpdateShip}
+                  onQuickRequisition={handleQuickRequisitionFromSpare}
+                />
+              )}
+
               {/* SUB-TAB 1: ACTIVE MAINTENANCE */}
               {activeMaintTab === 'active' && (
                 <div className="space-y-5">
@@ -1492,6 +1567,11 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
                                 <div className="font-mono text-[10px] text-[var(--color-primary)] font-semibold mt-0.5 truncate">
                                   PN: {item.partNumber}
                                 </div>
+                                {item.machineName && (
+                                  <div className="text-[10px] text-[#7b0b76] font-bold truncate mt-0.5">
+                                    Machine: {item.machineName}
+                                  </div>
+                                )}
                               </td>
 
                               <td className="py-2.5 px-2.5 font-semibold text-[var(--text-main)] overflow-hidden">
@@ -3733,6 +3813,26 @@ export const VesselProfilePage: React.FC<VesselProfilePageProps> = ({
               </div>
 
               <form onSubmit={handleAddProcurementOrder} className="p-6 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+                {(ship.machines || []).length > 0 && (
+                  <div>
+                    <label className="block text-[var(--text-main)] font-bold mb-1">
+                      Indexed Onboard Machine <span className="text-[var(--text-muted)] font-normal">(Optional)</span>
+                    </label>
+                    <select
+                      value={procMachineId}
+                      onChange={(e) => setProcMachineId(e.target.value)}
+                      className="w-full bg-[var(--color-bg)] border border-[var(--color-glass-border)] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[var(--text-main)] cursor-pointer"
+                    >
+                      <option value="">— General / Unassigned to Specific Machine —</option>
+                      {(ship.machines || []).map((m) => (
+                        <option key={m.id} value={m.id}>
+                          [{m.code}] {m.name} ({m.model})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-[var(--text-main)] font-bold mb-1">Spare Part Name *</label>
                   <input

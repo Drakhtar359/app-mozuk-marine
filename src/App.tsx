@@ -14,6 +14,7 @@ import { NotFoundPage } from './components/NotFoundPage';
 import { DEFAULT_CREW_AVATARS, getCrewAvatarUrl } from './utils/crewAvatars';
 import { formatDate, getTodayDDMMYYYY } from './utils/dateFormatter';
 import { INITIAL_SHIP_EMISSIONS_DATA } from './lib/emissions/seedData';
+import { INITIAL_SHIP_SPARES_DATA } from './lib/maintenance/seedSparesData';
 import { Plus, Sun, Moon, ShieldCheck, Wrench, Users, FileCheck, Ship as ShipIcon, Building2, Globe, Phone, Edit, LogOut, LayoutDashboard, Anchor, PanelLeftClose, PanelLeftOpen, Contact, ChevronDown, BookOpen, Droplets, Gauge } from 'lucide-react';
 
 export function App() {
@@ -727,14 +728,17 @@ export function App() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Synchronized Ships with Crew from companyCrew database & initial MRV/SEEMP seed data
+  // Synchronized Ships with Crew from companyCrew database & initial MRV/SEEMP + Spares seed data
   const ships: Ship[] = rawShips.map((ship) => {
     const seed = INITIAL_SHIP_EMISSIONS_DATA[ship.id];
+    const sparesSeed = INITIAL_SHIP_SPARES_DATA[ship.id];
     return {
       ...ship,
       emissionProfile: ship.emissionProfile || seed?.emissionProfile,
       bunkerDeliveryNotes: ship.bunkerDeliveryNotes ?? seed?.bunkerDeliveryNotes ?? [],
       operationalReports: ship.operationalReports ?? seed?.operationalReports ?? [],
+      machines: ship.machines ?? sparesSeed?.machines ?? [],
+      spareParts: ship.spareParts ?? sparesSeed?.spareParts ?? [],
       crew: companyCrew.filter((c) => c.assignedShipId === ship.id),
     };
   });
@@ -1131,7 +1135,7 @@ export function App() {
                     <div className="w-full flex flex-col bg-white">
                       {[
                         { id: 'crew' as const, label: 'Crew', icon: Users },
-                        { id: 'maintenance' as const, label: 'Maintenance', icon: Wrench },
+                        { id: 'maintenance' as const, label: 'Maintenance & Spares', icon: Wrench },
                         { id: 'documents' as const, label: 'Documents', icon: FileCheck },
                         { id: 'logbooks' as const, label: 'Logbooks', icon: BookOpen },
                         { id: 'mrv_seemp' as const, label: 'MRV & SEEMP Part II', icon: Gauge },
